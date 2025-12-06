@@ -6,39 +6,129 @@ Compatible with: google-adk >= 1.19.0
 Python: 3.10+
 """
 
-from google.adk.agents import Agent, LlmAgent
+from google.adk.agents import LlmAgent
+from google.adk.runners import Runner
+from google.adk.sessions import InMemorySessionService
+from google.genai import types
+from dotenv import load_dotenv
 import asyncio
 import json
 from typing import List, Dict, Any
-from dotenv import load_dotenv
+import uuid
 import os
+import time
+import random
 
+# Load environment variables from .env file
 load_dotenv()
-# ==================== Tool Functions ====================
 
-def create_segment_prompt(story: str) -> str:
-    """Create a prompt for story segmentation."""
-    return f"""Divide this story into 5-6 parts, where each part represents a key scene that 
-can be illustrated. For each segment, provide:
-1. The story text for that segment
-2. A detailed image generation prompt describing the visual scene
+# ==================== Constants ====================
+APP_NAME = "storybook_generator"
+USER_ID = "storybook_user"
+GEMINI_MODEL = "gemini-2.0-flash-lite"
 
-Return your response as a JSON array with this structure:
-[
-    {{
-        "segment_number": 1,
-        "text": "story text for this segment",
-        "image_prompt": "detailed visual description for image generation"
-    }},
-    ...
-]
+# Retry configuration
+MAX_RETRIES = 5
+BASE_DELAY = 1  # seconds
+MAX_DELAY = 60  # seconds
 
-Ensure the image prompts are vivid and specific, describing characters, setting, 
-mood, and action.
+# ==================== Retry Utilities ====================
 
-Story to segment:
-{story}"""
+async def retry_with_exponential_backoff(
+    func,
+    *args,
+    max_retries=MAX_RETRIES,
+    base_delay=BASE_DELAY,
+    max_delay=MAX_DELAY,
+    **kwargs
+):
+    """
+    Retry a function with exponential backoff.
+    
+    Args:
+        func: Async function to retry
+        *args: Positional arguments for func
+        max_retries: Maximum number of retry attempts
+        base_delay: Initial delay in seconds
+        max_delay: Maximum delay in seconds
+        **kwargs: Keyword arguments for func
+        
+    Returns:
+        Result from successful function call
+        
+    Raises:
+        Last exception if all retries fail
+    """
+    last_exception = None
+    
+    for attempt in range(max_retries):
+        try:
+            return await func(*args, **kwargs)
+        except Exception as e:
+            last_exception = e
+            error_msg = str(e).lower()
+            
+            # Check if it's a retryable error (resource exhaustion, rate limit, timeout)
+            is_retryable = any(keyword in error_msg for keyword in [
+                'resource', 'exhausted', 'quota', 'rate limit', 
+                'timeout', '429', '503', '500', 'overloaded'
+            ])
+            
+            if not is_retryable or attempt == max_retries - 1:
+                # Non-retryable error or last attempt
+                print(f"❌ Error after {attempt + 1} attempts: {str(e)}")
+                raise
+            
+            # Calculate delay with exponential backoff and jitter
+            delay = min(base_delay * (2 ** attempt), max_delay)
+            jitter = random.uniform(0, delay * 0.1)  # Add 0-10% jitter
+            total_delay = delay + jitter
+            
+            print(f"⚠️  Attempt {attempt + 1}/{max_retries} failed: {str(e)}")
+            print(f"   Retrying in {total_delay:.2f} seconds...")
+            await asyncio.sleep(total_delay)
+    
+    # Should not reach here, but just in case
+    raise last_exception
 
+
+# ==================== Agent 1: Story Generator ====================
+
+story_generator_agent = LlmAgent(
+    name="story_generator",
+    model=GEMINI_MODEL,
+    instruction="""You are a creative story writer. Generate engaging, 
+    imaginative stories based on the user's prompt. The story should be suitable 
+    for illustration and have a clear narrative arc. Keep the story to 300-500 words. Do 
+    not use any special characters like double-quotes or newline which may interfere 
+    with JSON decoding, use single-quotes instead.""",
+    description="Generates a creative story based on user prompt"
+)
+
+# ==================== Agent 2: Story Segmenter ====================
+
+story_segmenter_agent = LlmAgent(
+    name="story_segmenter",
+    model=GEMINI_MODEL,
+    instruction="""You are an expert at dividing stories into visual segments.
+    You will receive a story and must divide it into 5-6 segments for illustration.
+    Always respond with valid JSON only, no other text. Make sure the JSON output
+    does not have any speacial characters like like newline or " which 
+    may interfere with JSON decoding. 
+    
+    Return your response as a JSON array with this structure:
+    [
+        {
+            "segment_number": 1,
+            "text": "story text for this segment",
+            "image_prompt": "detailed visual description for image generation"
+        }
+    ]
+    
+    Ensure the image prompts are vivid and specific, describing characters, setting, 
+    mood, and action.""",
+    description="Divides story into 5-6 segments for illustration"
+)
 
 # ==================== Agent 3: Image Generator (MCP-based) ====================
 
@@ -46,15 +136,13 @@ class ImageGeneratorAgent:
     """
     Custom class that generates images using imagegen-mcp server.
     
-    This connects to the imagegen-mcp server which provides multiple
-    image generation backends including FLUX, Together AI, and others.
-    
     GitHub: https://github.com/writingmate/imagegen-mcp
     """
     
     def __init__(self):
         self.mcp_initialized = False
         self.server_params = None
+        self.mcp_tools = None
     
     async def initialize_mcp(self):
         """Initialize the MCP client connection to imagegen-mcp server."""
@@ -64,18 +152,40 @@ class ImageGeneratorAgent:
         try:
             from mcp import StdioServerParameters
             
-            # Configure the imagegen-mcp server
+            # Get API keys from environment variables
+            replicate_token = os.getenv("REPLICATE_API_KEY", "")
+            together_key = os.getenv("TOGETHER_API_KEY", "")
+            
+            if not replicate_token and not together_key:
+                print("⚠️  No API keys found in environment variables.")
+                print("   Please set REPLICATE_API_KEY or TOGETHER_API_KEY in .env file")
+                print("   Falling back to placeholder mode")
+                self.mcp_initialized = False
+                return
+            
+            # Configure the imagegen-mcp server with environment variables
             self.server_params = StdioServerParameters(
                 command="npx",
                 args=["-y", "imagegen-mcp"],
                 env={
-                    # Add your API keys as environment variables
-                    "REPLICATE_API_TOKEN": os.getenv("REPLICATE_API_KEY")
+                    "REPLICATE_API_KEY": replicate_token,
+                    "TOGETHER_API_KEY": together_key,
                 }
             )
             
+            # Create the MCP tools object for reuse
+            self.mcp_tools = {
+                "server_params": self.server_params,
+                "replicate_api_key": replicate_token,
+                "together_api_key": together_key
+            }
+            
             self.mcp_initialized = True
             print("✅ MCP client initialized for imagegen-mcp")
+            if replicate_token:
+                print("   ✓ Replicate API key loaded")
+            if together_key:
+                print("   ✓ Together AI API key loaded")
             
         except ImportError:
             print("⚠️  MCP SDK not installed. Install with: pip install mcp")
@@ -84,7 +194,7 @@ class ImageGeneratorAgent:
     
     async def generate_image(self, image_prompt: str, segment_number: int) -> Dict[str, Any]:
         """
-        Generate an image for a story segment using imagegen-mcp.
+        Generate an image for a story segment using imagegen-mcp with retry logic.
         
         Args:
             image_prompt: The visual description for image generation
@@ -108,86 +218,61 @@ class ImageGeneratorAgent:
                 "status": "placeholder"
             }
         
-        try:
-            from mcp.client.stdio import stdio_client
-            from mcp import ClientSession
-            
-            async with stdio_client(self.server_params) as (read, write):
-                async with ClientSession(read, write) as session:
-                    await session.initialize()
-                    
-                    # Call the generate_image tool
-                    result = await session.call_tool(
-                        "generate_image",
-                        arguments={
-                            "prompt": image_prompt,
-                            "model": "flux-schnell",
-                            "width": 1024,
-                            "height": 768,
-                            "num_outputs": 1
-                        }
-                    )
-                    
-                    # Parse result
-                    image_url = None
-                    image_data = None
-                    
-                    if result.content:
-                        for content_item in result.content:
-                            if hasattr(content_item, 'text'):
-                                response_text = content_item.text
-                                if response_text.startswith('http'):
-                                    image_url = response_text
-                                else:
-                                    image_data = response_text
-                            elif hasattr(content_item, 'data'):
-                                image_data = content_item.data
-                    
-                    print(f"✅ Image generated for segment {segment_number}")
-                    return {
-                        "segment_number": segment_number,
-                        "image_prompt": image_prompt,
-                        "image_url": image_url,
-                        "image_data": image_data,
-                        "status": "generated",
-                        "model": "flux-schnell"
+        # Use retry wrapper for the actual image generation
+        return await retry_with_exponential_backoff(
+            self._generate_image_internal,
+            image_prompt,
+            segment_number
+        )
+    
+    async def _generate_image_internal(self, image_prompt: str, segment_number: int) -> Dict[str, Any]:
+        """Internal method for actual image generation (wrapped with retry)."""
+        from mcp.client.stdio import stdio_client
+        from mcp import ClientSession
+        
+        async with stdio_client(self.server_params) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                
+                # Call the generate_image tool
+                result = await session.call_tool(
+                    "generate_image",
+                    arguments={
+                        "prompt": image_prompt,
+                        "model": "flux-schnell",
+                        "width": 1024,
+                        "height": 768,
+                        "num_outputs": 1
                     }
-                    
-        except Exception as e:
-            print(f"❌ Error generating image for segment {segment_number}: {str(e)}")
-            return {
-                "segment_number": segment_number,
-                "image_prompt": image_prompt,
-                "status": "error",
-                "error": str(e)
-            }
+                )
+                
+                # Parse result
+                image_url = None
+                image_data = None
+                
+                if result.content:
+                    for content_item in result.content:
+                        if hasattr(content_item, 'text'):
+                            response_text = content_item.text
+                            if response_text.startswith('http'):
+                                image_url = response_text
+                            else:
+                                image_data = response_text
+                        elif hasattr(content_item, 'data'):
+                            image_data = content_item.data
+                
+                print(f"✅ Image generated for segment {segment_number}")
+                return {
+                    "segment_number": segment_number,
+                    "image_prompt": image_prompt,
+                    "image_url": image_url,
+                    "image_data": image_data,
+                    "status": "generated",
+                    "model": "flux-schnell"
+                }
 
 
-# ==================== Agent 1: Story Generator ====================
-
-story_generator = LlmAgent(
-    name="story_generator",
-    model="gemini-2.0-flash-exp",
-    instruction="""You are a creative story writer. Generate engaging, 
-    imaginative stories based on the user's prompt. The story should be suitable 
-    for illustration and have a clear narrative arc. Keep the story to 300-500 words.""",
-    description="Generates a creative story based on user prompt"
-)
-
-
-# ==================== Agent 2: Story Segmenter ====================
-
-story_segmenter = LlmAgent(
-    name="story_segmenter",
-    model="gemini-2.0-flash-exp",
-    instruction="""You are an expert at dividing stories into visual segments.
-    You will receive a story and must divide it into 5-6 segments for illustration.
-    Always respond with valid JSON only, no other text.""",
-    description="Divides story into 5-6 segments for illustration",
-)
-
-
-# ==================== Agent 4: Story Images Generator (Parallel) ====================
+# ==================== Agent 4: Parallel Story Images Generator ====================
 
 async def generate_all_images_parallel(segments: List[Dict[str, str]], image_gen: ImageGeneratorAgent) -> List[Dict[str, Any]]:
     """
@@ -218,11 +303,40 @@ async def generate_all_images_parallel(segments: List[Dict[str, str]], image_gen
     return image_results
 
 
+async def run_agent_with_retry(runner, user_id, session_id, content):
+    """
+    Run an agent with retry logic for resource exhaustion errors.
+    
+    Args:
+        runner: The Runner instance
+        user_id: User ID for the session
+        session_id: Session ID
+        content: Message content to send
+        
+    Returns:
+        Accumulated text from all events
+    """
+    async def _run_agent():
+        accumulated_text = ""
+        async for event in runner.run_async(
+            user_id=user_id,
+            session_id=session_id,
+            new_message=content
+        ):
+            if event.content and event.content.parts:
+                for part in event.content.parts:
+                    if hasattr(part, 'text') and part.text:
+                        accumulated_text += part.text
+        return accumulated_text
+    
+    return await retry_with_exponential_backoff(_run_agent)
+
+
 # ==================== Agent 5: Story Book Generator (Orchestrator) ====================
 
 async def create_story_book(user_prompt: str) -> List[Dict[str, Any]]:
     """
-    Orchestrates the entire story book creation process.
+    Orchestrates the entire story book creation process using Runner.
     Sequence: story_generator -> story_segmenter -> parallel image generation
     
     Args:
@@ -233,20 +347,65 @@ async def create_story_book(user_prompt: str) -> List[Dict[str, Any]]:
     """
     print("📚 Story Book Generator: Starting story book creation...\n")
     
+    # Create session service
+    session_service = InMemorySessionService()
+    
+    # Create unique session IDs for each agent
+    story_session_id = str(uuid.uuid4())
+    segment_session_id = str(uuid.uuid4())
+    
+    # Initialize sessions
+    await session_service.create_session(
+        app_name=APP_NAME,
+        user_id=USER_ID,
+        session_id=story_session_id
+    )
+    
+    await session_service.create_session(
+        app_name=APP_NAME,
+        user_id=USER_ID,
+        session_id=segment_session_id
+    )
+    
     # Initialize image generator
     image_generator = ImageGeneratorAgent()
     
-    # Step 1: Generate the story
+    # Step 1: Generate the story using Runner with retry
     print("🎭 Story Generator Agent: Creating story...")
-    story_response = await story_generator.run_async(user_prompt)
-    story = story_response.output
-    print(f"✅ Story generated ({len(story)} characters)\n")
+    story_runner = Runner(
+        agent=story_generator_agent,
+        app_name=APP_NAME,
+        session_service=session_service
+    )
     
-    # Step 2: Segment the story
+    story_content = types.Content(
+        role="user",
+        parts=[types.Part(text=user_prompt)]
+    )
+    
+    story = await run_agent_with_retry(story_runner, USER_ID, story_session_id, story_content)
+    print(f"✅ Story generated ({len(story)} characters)\n")
+    print(story)
+    print("\n" + "=" * 70)
+    
+    # Step 2: Segment the story using Runner with retry
     print("✂️  Story Segmenter Agent: Dividing story into segments...")
-    segment_prompt = create_segment_prompt(story)
-    segment_response = await story_segmenter.run_async(segment_prompt)
-    segments = json.loads(segment_response.output)
+    segmenter_runner = Runner(
+        agent=story_segmenter_agent,
+        app_name=APP_NAME,
+        session_service=session_service
+    )
+    
+    segment_prompt = f"Divide this story into 5-6 illustrated segments:\n\n{story}"
+    segment_content = types.Content(
+        role="user",
+        parts=[types.Part(text=segment_prompt)]
+    )
+    
+    segment_output = await run_agent_with_retry(segmenter_runner, USER_ID, segment_session_id, segment_content)
+    
+    # Parse JSON output
+    segments = json.loads(segment_output[7:-3].replace("\n", ""))
     print(f"✅ Story divided into {len(segments)} segments\n")
     
     # Step 3: Generate images in parallel
@@ -279,8 +438,8 @@ async def main():
     """Main function to demonstrate the multi-agent story book generation."""
     
     # Example user prompt
-    user_prompt = """Create a children's story about a little bunny who realizes that 
-    importance of honesty."""
+    user_prompt = """"Create a children's story about a little bunny who realizes that
+-    importance of honesty."""
     
     print("=" * 70)
     print("MULTI-AGENT STORY BOOK GENERATOR")
@@ -323,42 +482,53 @@ SETUP INSTRUCTIONS:
 1. Install required packages:
    pip install google-adk>=1.19.0
    pip install mcp
+   pip install python-dotenv
    
    Requirements:
    - Python 3.10 or higher
    - google-adk version 1.19.0+
 
-2. Set up your Google API key:
-   export GOOGLE_API_KEY="your-api-key"
+2. Create a .env file in the same directory as your script:
    
-   Or create a .env file:
-   GOOGLE_API_KEY=your-api-key
+   # .env file contents:
+   GOOGLE_API_KEY=your_google_api_key_here
+   REPLICATE_API_KEY=your_replicate_token_here
+   TOGETHER_API_KEY=your_together_api_key_here
+   
+   Note: You need at least one image generation API key (REPLICATE_API_KEY or TOGETHER_API_KEY)
 
-3. Set up imagegen-mcp:
+3. Get API keys:
+   
+   a) Google API Key (required):
+      Get from: https://aistudio.google.com/apikey
+   
+   b) Replicate API Token (for FLUX models):
+      Get from: https://replicate.com/account/api-tokens
+      
+   c) Together AI API Key (alternative):
+      Get from: https://api.together.xyz/settings/api-keys
+
+4. Set up imagegen-mcp:
    
    a) Install Node.js from https://nodejs.org/
    
-   b) Set up API keys for image generation:
-      
-      For FLUX via Replicate:
-      export REPLICATE_API_TOKEN="your_replicate_api_token"
-      Get token: https://replicate.com/account/api-tokens
-      
-      For Together AI:
-      export TOGETHER_API_KEY="your_together_api_key"
-      Get key: https://api.together.xyz/settings/api-keys
-   
-   c) Update the ImageGeneratorAgent initialization with your API keys
+   b) The imagegen-mcp server will be automatically installed via npx
+      when the script runs
 
-4. Run the script:
+5. Run the script:
    python storybook_generator.py
+   
+   The script will automatically:
+   - Load environment variables from .env file
+   - Initialize MCP tools with your API keys
+   - Generate the story and images
 
 ARCHITECTURE:
 =============
 
-LlmAgent (story_generator)
+Runner + LlmAgent (story_generator)
     ↓
-LlmAgent (story_segmenter)
+Runner + LlmAgent (story_segmenter)
     ↓
 Parallel Image Generation (asyncio.gather)
     ↓
@@ -371,28 +541,38 @@ Parallel Image Generation (asyncio.gather)
     ↓
 create_story_book() - Orchestrates all steps sequentially
 
-AGENT TYPES:
-============
+KEY CONCEPTS:
+=============
 
-1. LlmAgent - ADK's built-in agent for LLM-based tasks
-   - story_generator: Creates the story
-   - story_segmenter: Segments story into parts
+1. Runner Pattern:
+   - Each LlmAgent needs a Runner to execute
+   - Runner manages the event loop and session state
+   - runner.run_async() returns an async generator of Events
 
-2. Custom ImageGeneratorAgent - Python class for MCP integration
-   - Connects to imagegen-mcp server
-   - Generates images via FLUX models
+2. Event Processing:
+   - async for event in runner.run_async(...): 
+   - Events contain content with parts (text, function calls, etc.)
+   - Accumulate text from all events to get complete response
 
-3. Async functions for orchestration:
-   - generate_all_images_parallel(): Parallel image generation
-   - create_story_book(): Sequential orchestrator
+3. Session Management:
+   - Each agent interaction needs a session
+   - InMemorySessionService manages session state
+   - Unique session_id for each conversation context
+
+4. Content Format:
+   - User messages must be wrapped in types.Content
+   - Content contains role and parts (types.Part)
+   - This is the correct format for new_message parameter
 
 API REFERENCE:
 ==============
 
 Key ADK APIs used (v1.19.0):
 - LlmAgent(name, model, instruction, description, response_mime_type)
-- agent.run_async(prompt) - Returns response with .output attribute
-- Agent hierarchy via sub_agents parameter (optional)
+- Runner(agent, app_name, session_service)
+- runner.run_async(user_id, session_id, new_message) -> AsyncGenerator[Event]
+- InMemorySessionService() for session management
+- types.Content(role, parts) for message formatting
 
 Documentation: https://google.github.io/adk-docs/
 GitHub: https://github.com/google/adk-python
