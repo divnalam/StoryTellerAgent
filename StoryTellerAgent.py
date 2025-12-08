@@ -25,7 +25,7 @@ load_dotenv()
 # ==================== Constants ====================
 APP_NAME = "storybook_generator"
 USER_ID = "storybook_user"
-GEMINI_MODEL = "gemini-2.0-flash-lite"
+GEMINI_MODEL = "gemini-2.5-flash"
 
 # Retry configuration
 MAX_RETRIES = 5
@@ -111,7 +111,7 @@ story_segmenter_agent = LlmAgent(
     name="story_segmenter",
     model=GEMINI_MODEL,
     instruction="""You are an expert at dividing stories into visual segments.
-    You will receive a story and must divide it into 5-6 segments for illustration.
+    You will receive a story and must divide it into 2 segments for illustration.
     Always respond with valid JSON only, no other text. Make sure the JSON output
     does not have any speacial characters like like newline or " which 
     may interfere with JSON decoding. 
@@ -127,7 +127,7 @@ story_segmenter_agent = LlmAgent(
     
     Ensure the image prompts are vivid and specific, describing characters, setting, 
     mood, and action.""",
-    description="Divides story into 5-6 segments for illustration"
+    description="Divides story into 2 segments for illustration"
 )
 
 # ==================== Agent 3: Image Generator (MCP-based) ====================
@@ -153,12 +153,13 @@ class ImageGeneratorAgent:
             from mcp import StdioServerParameters
             
             # Get API keys from environment variables
-            replicate_token = os.getenv("REPLICATE_API_KEY", "")
+            replicate_token = os.getenv("REPLICATE_API_TOKEN", "")
+            google_api_key = os.getenv("GOOGLE_API_KEY", "")
             together_key = os.getenv("TOGETHER_API_KEY", "")
             
             if not replicate_token and not together_key:
                 print("⚠️  No API keys found in environment variables.")
-                print("   Please set REPLICATE_API_KEY or TOGETHER_API_KEY in .env file")
+                print("   Please set REPLICATE_API_TOKEN or TOGETHER_API_KEY in .env file")
                 print("   Falling back to placeholder mode")
                 self.mcp_initialized = False
                 return
@@ -166,18 +167,19 @@ class ImageGeneratorAgent:
             # Configure the imagegen-mcp server with environment variables
             self.server_params = StdioServerParameters(
                 command="npx",
-                args=["-y", "imagegen-mcp"],
+                args=["-y", "imagegen-mcp-server"],
                 env={
-                    "REPLICATE_API_KEY": replicate_token,
-                    "TOGETHER_API_KEY": together_key,
+                    "REPLICATE_API_TOKEN": replicate_token,
+                    "GOOGLE_API_KEY": google_api_key
+#                    "TOGETHER_API_KEY": together_key,
                 }
             )
             
             # Create the MCP tools object for reuse
             self.mcp_tools = {
                 "server_params": self.server_params,
-                "replicate_api_key": replicate_token,
-                "together_api_key": together_key
+                "REPLICATE_API_TOKEN": replicate_token,
+#                "together_api_key": together_key
             }
             
             self.mcp_initialized = True
@@ -218,6 +220,7 @@ class ImageGeneratorAgent:
                 "status": "placeholder"
             }
         
+        time.sleep(random.uniform(60, 120))
         # Use retry wrapper for the actual image generation
         return await retry_with_exponential_backoff(
             self._generate_image_internal,
@@ -230,46 +233,102 @@ class ImageGeneratorAgent:
         from mcp.client.stdio import stdio_client
         from mcp import ClientSession
         
-        async with stdio_client(self.server_params) as (read, write):
-            async with ClientSession(read, write) as session:
-                await session.initialize()
+        try:
+            async with stdio_client(self.server_params) as (read, write):
+                try:
+                    async with ClientSession(read, write) as session:
+                        await session.initialize()
                 
-                # Call the generate_image tool
-                result = await session.call_tool(
-                    "generate_image",
-                    arguments={
-                        "prompt": image_prompt,
-                        "model": "flux-schnell",
-                        "width": 1024,
-                        "height": 768,
-                        "num_outputs": 1
-                    }
-                )
-                
-                # Parse result
-                image_url = None
-                image_data = None
-                
-                if result.content:
-                    for content_item in result.content:
-                        if hasattr(content_item, 'text'):
-                            response_text = content_item.text
-                            if response_text.startswith('http'):
-                                image_url = response_text
-                            else:
-                                image_data = response_text
-                        elif hasattr(content_item, 'data'):
-                            image_data = content_item.data
-                
-                print(f"✅ Image generated for segment {segment_number}")
-                return {
-                    "segment_number": segment_number,
-                    "image_prompt": image_prompt,
-                    "image_url": image_url,
-                    "image_data": image_data,
-                    "status": "generated",
-                    "model": "flux-schnell"
-                }
+                        # Call the generate_image tool
+                        result = await session.call_tool(
+                            "image.generate.replicate",
+                            arguments={
+                                "prompt": image_prompt,
+                               "model": "bytedance/seedream-4",
+                                "width": 1024,
+                                "height": 768,
+                                "num_outputs": 1
+                            }
+                        )
+                        
+                         # Parse result - imagegen-mcp returns base64 image data
+                        image_base64 = None
+                        image_url = None
+                        text_response = ""
+                        
+                        if result.content:
+                            for content_item in result.content:
+                                # Check for image content (base64 data)
+                                if hasattr(content_item, 'type') and content_item.type == "image":
+                                    # This is the base64 image data
+                                    image_base64 = content_item.data
+                                    print(f"   📸 Received base64 image data ({len(image_base64)} chars)")
+                                
+                                # Check for text content (may contain file path or URL)
+                                elif hasattr(content_item, 'type') and content_item.type == "text":
+                                    text_response = content_item.text
+                                    # Check if text contains a URL
+                                    if text_response and text_response.startswith('http'):
+                                        image_url = text_response
+                                
+                                # Fallback: check for 'text' attribute directly
+                                elif hasattr(content_item, 'text'):
+                                    text_response = content_item.text
+                                    if text_response and text_response.startswith('http'):
+                                        image_url = text_response
+                                
+                                # Fallback: check for 'data' attribute
+                                elif hasattr(content_item, 'data') and not image_base64:
+                                    image_base64 = content_item.data
+                        
+                        # Save base64 to file if we have it
+                        saved_path = None
+                        if image_base64:
+                            try:
+                                # Create output directory if it doesn't exist
+                                import os
+                                output_dir = "story_images"
+                                os.makedirs(output_dir, exist_ok=True)
+                                
+                                # Save base64 image to file
+                                filename = f"segment_{segment_number}.png"
+                                filepath = os.path.join(output_dir, filename)
+                                
+                                # Decode and save
+                                image_bytes = base64.b64decode(image_base64)
+                                with open(filepath, 'wb') as f:
+                                    f.write(image_bytes)
+                                
+                                saved_path = filepath
+                                print(f"   💾 Saved image to: {saved_path}")
+                            except Exception as save_error:
+                                print(f"   ⚠️  Could not save image: {str(save_error)}")
+                        
+                        print(f"✅ Image generated for segment {segment_number}")
+                        return {
+                            "segment_number": segment_number,
+                            "image_prompt": image_prompt,
+                            "image_url": image_url,
+                            "image_base64": image_base64,
+                            "saved_path": saved_path,
+                            "text_response": text_response,
+                            "status": "generated",
+                            "model": "flux-schnell"
+                        }
+
+                except* Exception as eg:
+                    # Handle ExceptionGroup by extracting the first real exception
+                    if hasattr(eg, 'exceptions') and eg.exceptions:
+                        raise eg.exceptions[0]
+                    raise
+        except ExceptionGroup as eg:
+            # Handle outer ExceptionGroup
+            if eg.exceptions:
+                raise eg.exceptions[0]
+            raise
+        except Exception as e:
+            # Re-raise for retry logic
+            raise
 
 
 # ==================== Agent 4: Parallel Story Images Generator ====================
@@ -404,8 +463,12 @@ async def create_story_book(user_prompt: str) -> List[Dict[str, Any]]:
     
     segment_output = await run_agent_with_retry(segmenter_runner, USER_ID, segment_session_id, segment_content)
     
+    print(segment_output)
+    print("=" * 70)
     # Parse JSON output
-    segments = json.loads(segment_output[7:-3].replace("\n", ""))
+    if segment_output[0:3] == "```":
+        segment_output = segment_output[7:-3]
+    segments = json.loads(segment_output.replace("\n", ""))
     print(f"✅ Story divided into {len(segments)} segments\n")
     
     # Step 3: Generate images in parallel
@@ -425,9 +488,11 @@ async def create_story_book(user_prompt: str) -> List[Dict[str, Any]]:
             "text": segment["text"],
             "image_prompt": segment["image_prompt"],
             "image_url": matching_image["image_url"] if matching_image else None,
+            "image_base64": matching_image.get("image_base64") if matching_image else None,
+            "saved_path": matching_image.get("saved_path") if matching_image else None,
             "image_data": matching_image
         })
-    
+
     print("✅ Story book creation complete!")
     return story_book
 
@@ -438,8 +503,8 @@ async def main():
     """Main function to demonstrate the multi-agent story book generation."""
     
     # Example user prompt
-    user_prompt = """"Create a children's story about a little bunny who realizes that
--    importance of honesty."""
+    user_prompt = """"Create a children's story about a little bunny who realizes the
+     importance of honesty."""
     
     print("=" * 70)
     print("MULTI-AGENT STORY BOOK GENERATOR")
@@ -492,10 +557,10 @@ SETUP INSTRUCTIONS:
    
    # .env file contents:
    GOOGLE_API_KEY=your_google_api_key_here
-   REPLICATE_API_KEY=your_replicate_token_here
+   REPLICATE_API_TOKEN=your_replicate_token_here
    TOGETHER_API_KEY=your_together_api_key_here
    
-   Note: You need at least one image generation API key (REPLICATE_API_KEY or TOGETHER_API_KEY)
+   Note: You need at least one image generation API key (REPLICATE_API_TOKEN or TOGETHER_API_KEY)
 
 3. Get API keys:
    

@@ -1,74 +1,110 @@
 [
   {
     "page_number": 1,
-    "text": "Once upon a time, nestled in a cozy burrow beneath a giant oak tree, lived a little bunny named Barnaby. Barnaby was a playful and curious bunny, always hopping about and getting into mischief. He loved carrots more than anything in the world, and he wasn't always very honest about where he found them.",
-    "image_prompt": "An illustration of a fluffy, brown bunny named Barnaby, with large, curious eyes, peeking out from a cozy burrow beneath the roots of a massive oak tree. The scene is bathed in soft sunlight, suggesting a peaceful, woodland setting.",
-    "image_url": "https://placeholder.com/story_segment_1.png",
+    "text": "Barnaby was a small, fluffy bunny with twitchy whiskers and a big appetite for crunchy carrots. He lived in a cozy burrow near Farmer McGregor's garden, which grew the sweetest, juiciest carrots in the whole valley. One sunny morning, Barnaby spotted a truly enormous, vibrant orange carrot peeking out from under a leafy bush, just on the other side of Mrs. Higgins' fence. It looked absolutely perfect.",
+    "image_prompt": "A small, fluffy, white bunny named Barnaby with twitchy whiskers, peeking out from behind a cozy burrow entrance. His eyes are wide with desire, fixated on an enormous, vibrant orange carrot peeking out from under a leafy green bush just beyond a rustic wooden fence. The scene is set in a sun-drenched, lush garden with other vegetables in the background.",
+    "image_url": null,
+    "image_base64": null,
+    "saved_path": null,
     "image_data": {
       "segment_number": 1,
-      "image_prompt": "An illustration of a fluffy, brown bunny named Barnaby, with large, curious eyes, peeking out from a cozy burrow beneath the roots of a massive oak tree. The scene is bathed in soft sunlight, suggesting a peaceful, woodland setting.",
-      "image_url": "https://placeholder.com/story_segment_1.png",
-      "status": "placeholder"
+      "image_prompt": "A small, fluffy, white bunny named Barnaby with twitchy whiskers, peeking out from behind a cozy burrow entrance. His eyes are wide with desire, fixated on an enormous, vibrant orange carrot peeking out from under a leafy green bush just beyond a rustic wooden fence. The scene is set in a sun-drenched, lush garden with other vegetables in the background.",
+      "image_url": null,
+      "image_base64": null,
+      "saved_path": null,
+      "text_response": "Replicate API error: Request to https://api.replicate.com/v1/models/bytedance/seedream-4/predictions failed with status 429 Too Many Requests: {\"detail\":\"Request was throttled. Your rate limit for creating predictions is reduced to 6 requests per minute with a burst of 1 requests until you add a payment method. Your rate limit resets in ~8s.\",\"status\":429,\"retry_after\":8}\n.",
+      "status": "generated",
+      "model": "flux-schnell"
     }
   },
   {
     "page_number": 2,
-    "text": "One sunny morning, Farmer Giles planted a whole field of juicy, orange carrots. Barnaby's nose twitched with delight! He snuck into the field and nibbled on a few, then another few, until his tummy was full. When his mother asked him if he'd been near Farmer Giles's carrots, Barnaby, with carrot-stained whiskers, fibbed, 'No, Mama! I was playing in the meadow.'",
-    "image_prompt": "A vibrant image of Barnaby in a carrot field, surrounded by rows of bright orange carrots. He's sneaking a nibble, carrot juice on his whiskers. In the background, his mother bunny is looking at him with gentle curiosity. The scene is bright and colorful, emphasizing the deliciousness of the carrots.",
-    "image_url": "https://placeholder.com/story_segment_2.png",
+    "text": "Barnaby knew it wasn't his, and he hadn't asked Mrs. Higgins for it. But his tummy rumbled with desire. Quick as a flash, he hopped over the fence, tugged the giant carrot free, and scurried back to his burrow. He ate half of it in delight, but a tiny knot of guilt began to form in his stomach.",
+    "image_prompt": "Barnaby, the small fluffy bunny, is actively hopping over a low wooden fence, a giant, vibrant orange carrot clutched firmly in his paws. His expression shows a mix of mischievous delight and a hint of worry, as he looks over his shoulder towards a colorful garden. Sunlight illuminates the scene.",
+    "image_url": null,
+    "image_base64": null,
+    "saved_path": null,
     "image_data": {
       "segment_number": 2,
-      "image_prompt": "A vibrant image of Barnaby in a carrot field, surrounded by rows of bright orange carrots. He's sneaking a nibble, carrot juice on his whiskers. In the background, his mother bunny is looking at him with gentle curiosity. The scene is bright and colorful, emphasizing the deliciousness of the carrots.",
-      "image_url": "https://placeholder.com/story_segment_2.png",
-      "status": "placeholder"
+      "image_prompt": "Barnaby, the small fluffy bunny, is actively hopping over a low wooden fence, a giant, vibrant orange carrot clutched firmly in his paws. His expression shows a mix of mischievous delight and a hint of worry, as he looks over his shoulder towards a colorful garden. Sunlight illuminates the scene.",
+      "image_url": null,
+      "image_base64": null,
+      "saved_path": null,
+      "text_response": "Replicate API error: Request to https://api.replicate.com/v1/models/bytedance/seedream-4/predictions failed with status 429 Too Many Requests: {\"detail\":\"Request was throttled. Your rate limit for creating predictions is reduced to 6 requests per minute with a burst of 1 requests until you add a payment method. Your rate limit resets in ~8s.\",\"status\":429,\"retry_after\":8}\n.",
+      "status": "generated",
+      "model": "flux-schnell"
     }
   },
   {
     "page_number": 3,
-    "text": "The next day, Barnaby returned to the carrot field. This time, he decided to take a whole carrot to share with his best friend, Clementine. But as he pulled the carrot from the ground, he heard a loud, 'Oof!' Farmer Giles was standing right behind him!",
-    "image_prompt": "Barnaby, mid-pull of a large carrot, startled to see Farmer Giles standing behind him. Farmer Giles has a surprised expression. The carrot field is in the background.",
-    "image_url": "https://placeholder.com/story_segment_3.png",
+    "text": "Later that afternoon, Barnaby heard Mrs. Higgins talking loudly to Farmer McGregor. 'My prize-winning carrot is gone!' she wailed. 'The one I was saving for the village fair!' Barnaby's ears drooped. He saw a mischievous squirrel scampering nearby and a naughty idea popped into his head. He quickly hopped over to Mrs. Higgins, pointed his paw at the squirrel, and squeaked, 'I saw that naughty squirrel digging near your fence earlier!' Mrs. Higgins frowned at the squirrel, who just chattered indignantly.",
+    "image_prompt": "Mrs. Higgins, a kind-faced elderly woman wearing a gardening apron, stands with Farmer McGregor, looking distressed in her garden. Barnaby, with drooping ears, is pointing a paw towards a fluffy, indignant squirrel chattering on a tree branch nearby. Mrs. Higgins is frowning at the squirrel, while Barnaby looks guilty but also a bit cunning. The background shows a prize-winning carrot patch with one missing spot.",
+    "image_url": null,
+    "image_base64": null,
+    "saved_path": null,
     "image_data": {
       "segment_number": 3,
-      "image_prompt": "Barnaby, mid-pull of a large carrot, startled to see Farmer Giles standing behind him. Farmer Giles has a surprised expression. The carrot field is in the background.",
-      "image_url": "https://placeholder.com/story_segment_3.png",
-      "status": "placeholder"
+      "image_prompt": "Mrs. Higgins, a kind-faced elderly woman wearing a gardening apron, stands with Farmer McGregor, looking distressed in her garden. Barnaby, with drooping ears, is pointing a paw towards a fluffy, indignant squirrel chattering on a tree branch nearby. Mrs. Higgins is frowning at the squirrel, while Barnaby looks guilty but also a bit cunning. The background shows a prize-winning carrot patch with one missing spot.",
+      "image_url": null,
+      "image_base64": null,
+      "saved_path": null,
+      "text_response": "Replicate API error: Request to https://api.replicate.com/v1/models/bytedance/seedream-4/predictions failed with status 429 Too Many Requests: {\"detail\":\"Request was throttled. Your rate limit for creating predictions is reduced to 6 requests per minute with a burst of 1 requests until you add a payment method. Your rate limit resets in ~9s.\",\"status\":429,\"retry_after\":9}\n.",
+      "status": "generated",
+      "model": "flux-schnell"
     }
   },
   {
     "page_number": 4,
-    "text": "Barnaby froze, his ears drooping. Farmer Giles looked at the half-eaten carrots and then at Barnaby. 'Barnaby,' he said, his voice a little sad, 'Did you take these carrots?' Barnaby's heart thumped in his chest. He wanted to say no, to run away, but the look on Farmer Giles's face made him feel terrible. He took a deep breath and confessed, 'Yes, Farmer Giles. I did.'",
-    "image_prompt": "Close-up on Barnaby and Farmer Giles, the bunny looking guilty with drooping ears, facing a kind-looking Farmer Giles, the carrot field in the background. The mood is one of quiet tension and realization.",
-    "image_url": "https://placeholder.com/story_segment_4.png",
+    "text": "Barnaby felt terrible. The rest of the carrot tasted like dust in his mouth. He watched Mrs. Higgins looking sad, and he knew he had caused it, not the squirrel. His heart felt heavy, heavier than the biggest carrot in the world. He decided he couldn't bear it any longer.",
+    "image_prompt": "Barnaby sits alone in his cozy burrow, a half-eaten, unappetizing giant carrot lying forgotten beside him. His ears are flattened, and his expression is profoundly sad and regretful. The burrow interior is dimly lit, reflecting his heavy heart. Mrs. Higgins can be seen in the distance through the burrow entrance, looking forlorn in her garden.",
+    "image_url": null,
+    "image_base64": null,
+    "saved_path": null,
     "image_data": {
       "segment_number": 4,
-      "image_prompt": "Close-up on Barnaby and Farmer Giles, the bunny looking guilty with drooping ears, facing a kind-looking Farmer Giles, the carrot field in the background. The mood is one of quiet tension and realization.",
-      "image_url": "https://placeholder.com/story_segment_4.png",
-      "status": "placeholder"
+      "image_prompt": "Barnaby sits alone in his cozy burrow, a half-eaten, unappetizing giant carrot lying forgotten beside him. His ears are flattened, and his expression is profoundly sad and regretful. The burrow interior is dimly lit, reflecting his heavy heart. Mrs. Higgins can be seen in the distance through the burrow entrance, looking forlorn in her garden.",
+      "image_url": null,
+      "image_base64": null,
+      "saved_path": null,
+      "text_response": "Replicate API error: Request to https://api.replicate.com/v1/models/bytedance/seedream-4/predictions failed with status 429 Too Many Requests: {\"detail\":\"Request was throttled. Your rate limit for creating predictions is reduced to 6 requests per minute with a burst of 1 requests until you add a payment method. Your rate limit resets in ~9s.\",\"status\":429,\"retry_after\":9}\n.",
+      "status": "generated",
+      "model": "flux-schnell"
     }
   },
   {
     "page_number": 5,
-    "text": "Farmer Giles sighed, but then he smiled. 'Well, Barnaby, carrots are delicious, I know. But it's important to be honest. If you'd asked, I might have given you a few.' He then picked a particularly large, bright orange carrot, and handed it to Barnaby. 'Here you go.' Barnaby couldn\u2019t believe it! He had expected a scolding, but instead, he got a carrot, and a lesson. He felt a warm glow inside, much warmer than the sunshine. He then looked at Farmer Giles and said, 'Thank you, Farmer Giles. I'm sorry I wasn't honest.'",
-    "image_prompt": "Farmer Giles smiling and handing a large carrot to Barnaby, who looks surprised and happy. Sunlight streams down on them, creating a warm, positive atmosphere. Barnaby looks contrite and grateful.",
-    "image_url": "https://placeholder.com/story_segment_5.png",
+    "text": "Taking a deep breath, Barnaby scampered back to Mrs. Higgins. His ears were flat against his head, and his tail wasn't bouncing at all. 'Mrs. Higgins,' he whispered, his voice barely audible. 'It wasn't the squirrel. It was me. I took your carrot. I'm so, so sorry.'",
+    "image_prompt": "Barnaby, with ears flattened and a look of deep regret, stands before Mrs. Higgins, who is kneeling down to his level. Barnaby is looking up at her with a timid, apologetic expression, his paw slightly extended as if confessing. Mrs. Higgins looks surprised but also empathetic. The setting is the quiet garden.",
+    "image_url": null,
+    "image_base64": null,
+    "saved_path": null,
     "image_data": {
       "segment_number": 5,
-      "image_prompt": "Farmer Giles smiling and handing a large carrot to Barnaby, who looks surprised and happy. Sunlight streams down on them, creating a warm, positive atmosphere. Barnaby looks contrite and grateful.",
-      "image_url": "https://placeholder.com/story_segment_5.png",
-      "status": "placeholder"
+      "image_prompt": "Barnaby, with ears flattened and a look of deep regret, stands before Mrs. Higgins, who is kneeling down to his level. Barnaby is looking up at her with a timid, apologetic expression, his paw slightly extended as if confessing. Mrs. Higgins looks surprised but also empathetic. The setting is the quiet garden.",
+      "image_url": null,
+      "image_base64": null,
+      "saved_path": null,
+      "text_response": "Replicate API error: Request to https://api.replicate.com/v1/models/bytedance/seedream-4/predictions failed with status 402 Payment Required: {\"title\":\"Insufficient credit\",\"detail\":\"You have insufficient credit to run this model. Go to https://replicate.com/account/billing#billing to purchase credit. Once you purchase credit, please wait a few minutes before trying again.\",\"status\":402}\n.",
+      "status": "generated",
+      "model": "flux-schnell"
     }
   },
   {
     "page_number": 6,
-    "text": "From that day on, Barnaby always tried to be honest. He still loved carrots, but now he knew that honesty tasted even sweeter than the most delicious treat. He and Clementine often helped Farmer Giles, weeding the carrot patch, and in return, they\u2019d get a few carrots, a treat earned through honesty and hard work, and that tasted the best of all.",
-    "image_prompt": "A happy image of Barnaby and his friend Clementine, both bunnies, happily weeding a carrot patch with Farmer Giles looking on. A basket of carrots is nearby. The scene depicts a harmonious friendship and the rewards of honesty and hard work.",
-    "image_url": "https://placeholder.com/story_segment_6.png",
+    "text": "Mrs. Higgins looked down at the little bunny, her eyes widening in surprise. Then, a kind smile spread across her face. 'Oh, Barnaby,' she said softly. 'It takes a lot of courage to tell the truth. I'm disappointed you took it, but I'm proud you were honest.' She reached down and gently patted his head. 'Next time, just ask. I always have enough carrots to share.' Barnaby's heart immediately felt lighter, as if a big, invisible weight had floated away. He felt warm all over. Mrs. Higgins even gave him a smaller, still very sweet carrot from her basket. Barnaby ate it slowly, savoring every bite. It tasted better than any carrot he'd ever had, because it was given with kindness and eaten with an honest heart. From that day on, Barnaby always remembered the importance of honesty, knowing it was the sweetest treat of all.",
+    "image_prompt": "Mrs. Higgins, with a warm, kind smile, gently pats Barnaby's head. Barnaby looks incredibly relieved and happy, his ears perked up. He is holding and happily nibbling on a smaller, sweet carrot given to him by Mrs. Higgins, who holds a basket of carrots nearby. The garden is bright and peaceful, reflecting the newfound honesty and happiness.",
+    "image_url": null,
+    "image_base64": null,
+    "saved_path": null,
     "image_data": {
       "segment_number": 6,
-      "image_prompt": "A happy image of Barnaby and his friend Clementine, both bunnies, happily weeding a carrot patch with Farmer Giles looking on. A basket of carrots is nearby. The scene depicts a harmonious friendship and the rewards of honesty and hard work.",
-      "image_url": "https://placeholder.com/story_segment_6.png",
-      "status": "placeholder"
+      "image_prompt": "Mrs. Higgins, with a warm, kind smile, gently pats Barnaby's head. Barnaby looks incredibly relieved and happy, his ears perked up. He is holding and happily nibbling on a smaller, sweet carrot given to him by Mrs. Higgins, who holds a basket of carrots nearby. The garden is bright and peaceful, reflecting the newfound honesty and happiness.",
+      "image_url": null,
+      "image_base64": null,
+      "saved_path": null,
+      "text_response": "Replicate API error: Request to https://api.replicate.com/v1/models/bytedance/seedream-4/predictions failed with status 429 Too Many Requests: {\"detail\":\"Request was throttled. Your rate limit for creating predictions is reduced to 6 requests per minute with a burst of 1 requests until you add a payment method. Your rate limit resets in ~6s.\",\"status\":429,\"retry_after\":6}\n.",
+      "status": "generated",
+      "model": "flux-schnell"
     }
   }
 ]
